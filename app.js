@@ -99,11 +99,9 @@ function setAuthenticated(gate, status) {
 }
 
 /* ==========================================================================
-   REGISTRATION WINDOW: SEAT LIMIT & DEADLINE
+   REGISTRATION WINDOW: SEAT LIMIT
    ========================================================================== */
 const MAX_REGISTRATIONS = 600;
-// 30 Nov 2026, 11:59 PM India Standard Time
-const REGISTRATION_DEADLINE = new Date("2026-11-30T23:59:59+05:30");
 
 /* ==========================================================================
    3. AUDIO SYNTHESIZER (WEB AUDIO API)
@@ -472,7 +470,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupConnectionStatus();
   setupNavigation();
   setupRegistrationForm();
-  setupRegistrationCountdown();
   setupStallForm();
   setupScannerView();
   setupAdminDashboard();
@@ -623,12 +620,11 @@ function setupNavigation() {
 }
 
 /* ==========================================================================
-   REGISTRATION COUNTDOWN & CLOSED STATE
+   REGISTRATION AVAILABILITY & CLOSED STATE
    ========================================================================== */
 let registrationCount = null; // null until the first count arrives
 
 function registrationClosedReason() {
-  if (Date.now() >= REGISTRATION_DEADLINE.getTime()) return "deadline";
   if (registrationCount !== null && registrationCount >= MAX_REGISTRATIONS) return "full";
   return null;
 }
@@ -638,55 +634,17 @@ function updateRegistrationAvailability() {
   const form = document.getElementById("student-registration-form");
   const notice = document.getElementById("registration-closed-notice");
 
-  form.style.display = reason ? "none" : "";
-  notice.style.display = reason ? "flex" : "none";
-  if (reason === "deadline") {
-    document.getElementById("registration-closed-title").textContent = "Registrations are closed";
-    document.getElementById("registration-closed-message").textContent =
-      "The registration deadline (30 Nov, 11:59 PM) has passed.";
-  } else if (reason === "full") {
-    document.getElementById("registration-closed-title").textContent = "All seats are taken";
-    document.getElementById("registration-closed-message").textContent =
-      `All ${MAX_REGISTRATIONS} seats have been filled, so registrations are now closed.`;
-  }
-
-  document.getElementById("registration-countdown").classList.toggle("is-closed", !!reason);
-}
-
-function setupRegistrationCountdown() {
-  const label = document.getElementById("countdown-label");
-  const units = {
-    days: document.getElementById("cd-days"),
-    hours: document.getElementById("cd-hours"),
-    mins: document.getElementById("cd-mins"),
-    secs: document.getElementById("cd-secs")
-  };
-  const pad = n => String(n).padStart(2, "0");
-  let timer = null;
-  let wasPastDeadline = null;
-
-  function tick() {
-    const msLeft = Math.max(0, REGISTRATION_DEADLINE.getTime() - Date.now());
-    const totalSecs = Math.floor(msLeft / 1000);
-    units.days.textContent = pad(Math.floor(totalSecs / 86400));
-    units.hours.textContent = pad(Math.floor((totalSecs % 86400) / 3600));
-    units.mins.textContent = pad(Math.floor((totalSecs % 3600) / 60));
-    units.secs.textContent = pad(totalSecs % 60);
-
-    const pastDeadline = msLeft === 0;
-    if (pastDeadline !== wasPastDeadline) {
-      wasPastDeadline = pastDeadline;
-      label.textContent = pastDeadline ? "Registration closed" : "Registration closes in";
-      updateRegistrationAvailability();
+  if (form) form.style.display = reason ? "none" : "";
+  if (notice) {
+    notice.style.display = reason ? "flex" : "none";
+    if (reason === "full") {
+      const titleEl = document.getElementById("registration-closed-title");
+      const msgEl = document.getElementById("registration-closed-message");
+      if (titleEl) titleEl.textContent = "All seats are taken";
+      if (msgEl) {
+        msgEl.textContent = `All ${MAX_REGISTRATIONS} seats have been filled, so registrations are now closed.`;
+      }
     }
-    if (pastDeadline && timer) {
-      clearInterval(timer);
-    }
-  }
-
-  tick();
-  if (!wasPastDeadline) {
-    timer = setInterval(tick, 1000);
   }
 }
 
@@ -740,11 +698,6 @@ function setupRegistrationForm() {
     const isBranchValid = validateField(branchSelect, !!branch, "error-branch");
 
     if (!isUsnValid || !isNameValid || !isYearValid || !isBranchValid) {
-      return;
-    }
-
-    if (registrationClosedReason() === "deadline") {
-      updateRegistrationAvailability();
       return;
     }
 
